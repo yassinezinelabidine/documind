@@ -1,4 +1,4 @@
-﻿"""Run with Python. These hand-picked coordinates illustrate similarity only."""
+"""Run with Python. These hand-picked coordinates illustrate similarity only."""
 from math import hypot
 from engine import terms
 

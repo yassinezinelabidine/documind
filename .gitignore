@@ -6,3 +6,4 @@ node_modules/
 .documind-db/
 *.log
 .pytest_cache/
+LINKEDIN.md

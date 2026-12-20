@@ -1,8 +1,8 @@
-﻿"""Create page-linked PDF embeddings in memory using the cached model."""
+"""Create page-linked PDF embeddings in memory using the cached model."""
 from pathlib import Path
 from argparse import ArgumentParser
 
-from check_embeddings import MODEL
+from config import EMBEDDING_MODEL
 from engine import extract, LIMIT
 
 
@@ -46,7 +46,7 @@ if __name__ == "__main__":
         parser.error("Choose a PDF up to 10 MiB.")
     pages = extract(path.read_bytes())
     from sentence_transformers import SentenceTransformer
-    model = SentenceTransformer(MODEL, device="cpu", local_files_only=True)
+    model = SentenceTransformer(EMBEDDING_MODEL, device="cpu", local_files_only=True)
     chunks, vectors = embed_pages(pages, model)
     print("Pages:", len(pages), "Vector matrix:", vectors.shape)
     for i, chunk in enumerate(chunks, 1):

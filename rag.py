@@ -1,16 +1,17 @@
-﻿"""Local generation with extractable evidence from retrieved passages."""
+"""Local generation with extractable evidence from retrieved passages."""
 import json
 import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
-MODEL = "qwen2.5:3b"
+from config import CHAT_MODEL
+
 ENDPOINT = "http://127.0.0.1:11434/api/chat"
 
 
 class Evidence(BaseModel):
     model_config = ConfigDict(strict=True, str_strip_whitespace=True)
     source: int = Field(ge=1)
-    quote: str = Field(min_length=1)
+    quote: str = Field(min_length=10)
 
 
 class Reply(BaseModel):
@@ -28,7 +29,7 @@ return {"answer":"","evidence":[]}.
 Example of sufficient evidence: question "Which tools are listed?" with source 1
 "Outils : Git, Docker" should return {"answer":"Git and Docker","evidence":[{"source":1,"quote":"Outils : Git, Docker"}]}.
 A matching list in another language is valid evidence. For supported questions return an answer without citations and evidence for every factual claim.
-Each evidence entry must contain the integer source number and a short exact quote
+Each evidence entry must contain the integer source number and an exact quote of at least 10 characters
 copied from that passage in its original language. Do not translate quotes."""
 
 
@@ -37,7 +38,7 @@ def generate(question, hits):
         return {"answer": None, "sources": [], "notice": "Save a PDF first."}
     passages = [{"source": i, "text": hit["content"]} for i, hit in enumerate(hits, 1)]
     payload = {
-        "model": MODEL, "stream": False, "format": Reply.model_json_schema(),
+        "model": CHAT_MODEL, "stream": False, "format": Reply.model_json_schema(),
         "options": {"temperature": 0, "num_predict": 512, "num_ctx": 4096},
         "messages": [{"role": "system", "content": SYSTEM},
                      {"role": "user", "content": json.dumps(
@@ -55,7 +56,7 @@ def generate(question, hits):
     except httpx.TimeoutException:
         return fallback("Ollama timed out. Try again after the model loads.")
     except httpx.HTTPError:
-        return fallback("Local generation unavailable. Start Ollama and run ollama pull " + MODEL)
+        return fallback("Local generation unavailable. Start Ollama and run ollama pull " + CHAT_MODEL)
     except (KeyError, ValueError, TypeError):
         return fallback("Could not read the model response. Review the passages below.")
     if not reply.answer.strip() or not reply.evidence:

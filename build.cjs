@@ -1,4 +1,4 @@
-﻿const esbuild = require('esbuild')
+const esbuild = require('esbuild')
 const fs = require('node:fs')
 const path = require('node:path')
 esbuild.build({

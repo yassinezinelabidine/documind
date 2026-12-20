@@ -62,7 +62,7 @@ try {
     console.log('Saved.')
   } else if (command === 'search') {
     console.log(JSON.stringify(await search(db, JSON.parse(readFileSync(0,'utf8')))))
-  } else throw Error('Expected check, save or search')
+  } else throw Error('Expected check, list, save or search')
 } finally {
   await db.close()
 }

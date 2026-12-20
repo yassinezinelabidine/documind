@@ -1,4 +1,4 @@
-﻿*{box-sizing:border-box}
+*{box-sizing:border-box}
 :root{font:15px/1.55 "Segoe UI",sans-serif;color:#183d35;background:#faf9f4}
 body,h1,p{margin:0}button,textarea{font:inherit;color:inherit;border:none;background:none}
 button,.brand,header,footer,.doc,.controls,b,strong,section{display:flex;align-items:center;gap:10px}

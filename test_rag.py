@@ -1,4 +1,4 @@
-﻿import json
+import json
 import unittest
 from unittest.mock import patch
 import httpx
@@ -18,14 +18,15 @@ def reply(source, quote):
 class RagTests(unittest.TestCase):
     def test_endpoint(self):
         client = TestClient(app, base_url="http://127.0.0.1")
-        with patch("app.search_library", return_value=HITS), patch("rag.httpx.post", return_value=reply(1, "SKY42")):
+        with patch("app.search_library", return_value=HITS), patch("rag.httpx.post", return_value=reply(1, "The code is SKY42.")):
             result = client.post("/library/ask", headers={"X-DocuMind":"local"},
                                  json={"question":"Which code?"}).json()
         self.assertEqual(result["answer"], "SKY42")
         self.assertEqual(result["sources"][0]["page"], 3)
 
     def test_invalid_evidence(self):
-        for response in [reply(2,"SKY42"), reply(1,"fake")]:
+        for response in [reply(2, "The code is SKY42."), reply(1, "The code is FAKE."),
+                         reply(1, "S"), reply(1, "  The code  ")]:
             with patch("rag.httpx.post", return_value=response):
                 self.assertIsNone(generate("code?", HITS)["answer"])
 

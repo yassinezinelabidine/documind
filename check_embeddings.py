@@ -1,7 +1,8 @@
-﻿"""Check cross-language retrieval on a tiny example before using any PDFs."""
+"""Check cross-language retrieval on a tiny example before using any PDFs."""
+from config import EMBEDDING_MODEL
 from embeddings_demo import cosine
 
-MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+
 TEXTS = [
     "How can I learn Python programming?",
     "Comment apprendre à programmer en Python ?",
@@ -25,6 +26,6 @@ if __name__ == "__main__":
     from sentence_transformers import SentenceTransformer
 
     print("Loading model. The first run downloads the weights.")
-    model = SentenceTransformer(MODEL, device="cpu")
+    model = SentenceTransformer(EMBEDDING_MODEL, device="cpu")
     vectors = model.encode(TEXTS)
     check(vectors)

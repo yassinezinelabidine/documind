@@ -1,4 +1,4 @@
-﻿import unittest
+import unittest
 from models import SearchRequest, Passage
 from pydantic import ValidationError
 

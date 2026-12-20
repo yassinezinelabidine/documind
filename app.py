@@ -6,7 +6,9 @@ from pydantic import BaseModel, Field
 from library_cli import database, build_document
 from functools import lru_cache
 from threading import Lock
-from semantic_search import MODEL, embed_lines, semantic_search
+from config import EMBEDDING_MODEL
+from embed_pdf import embed_pages
+from semantic_search import semantic_search
 
 from fastapi import Body, Header, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
@@ -20,7 +22,6 @@ app = FastAPI(title="DocuMind", version="0.3.0")
 PUBLIC = Path(__file__).with_name("public")
 app.mount("/assets", StaticFiles(directory=PUBLIC), name="assets")
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
-TECHNOLOGIES = ["FastAPI", "PyPDF", "Python", "React", "TypeScript", "PGlite", "Ollama"]
 
 
 @app.middleware("http")
@@ -53,30 +54,6 @@ def health():
     return {"status": "ok", "version": app.version}
 
 
-@app.get("/about")
-def about():
-    return {
-        "name": "DocuMind",
-        "description": "AI-powered document assistant",
-        "version": app.version,
-        "technologies": TECHNOLOGIES,
-    }
-
-
-@app.get("/technologies")
-def get_technologies(search: str = "", limit: Annotated[int | None, Query(ge=1)] = None):
-    """Count all matches before limiting the returned list."""
-    matches = [name for name in TECHNOLOGIES if search.lower() in name.lower()]
-    return {"technologies": matches[:limit], "total": len(matches)}
-
-
-@app.get("/technologies/{number}")
-def get_technology(number: int):
-    if not 1 <= number <= len(TECHNOLOGIES):
-        raise HTTPException(status_code=404, detail="Technology not found")
-    return {"number": number, "technology": TECHNOLOGIES[number - 1]}
-
-
 @app.post("/extract")
 def extract_pdf(x_documind: Annotated[str, Header(alias="X-DocuMind")] = "local", *, data: Annotated[bytes, Body(media_type="application/pdf")]) -> list[str]:
     """Return one string per PDF page, preserving physical page order."""
@@ -103,14 +80,14 @@ inference_lock = Lock()
 def load_model():
     try:
         from sentence_transformers import SentenceTransformer
-        return SentenceTransformer(MODEL, device="cpu", local_files_only=True)
+        return SentenceTransformer(EMBEDDING_MODEL, device="cpu", local_files_only=True)
     except (ImportError, OSError, RuntimeError, ValueError) as exc:
         raise HTTPException(503, "Run setup_embeddings.cmd or switch to Keywords.") from exc
 
 
 @lru_cache(maxsize=1)
 def index_pages(pages):
-    return embed_lines(pages, load_model())
+    return embed_pages(pages, load_model())
 
 
 @app.post("/search/semantic")
@@ -122,7 +99,7 @@ def find_by_meaning(query: SearchRequest, x_documind: Annotated[str, Header(alia
             hits = semantic_search(query.question, chunks, vectors, load_model())
         except ValueError as exc:
             raise HTTPException(422, detail=str(exc)) from exc
-    return [SemanticPassage(page=h["page"], text=h.get("context", h["text"]),
+    return [SemanticPassage(page=h["page"], text=h["text"],
                             score=h["score"]) for h in hits]
 
 
@@ -172,7 +149,7 @@ def search_library(query: LibraryQuery,
         if len(model.tokenizer(text)["input_ids"]) > model.max_seq_length:
             raise HTTPException(422, "Please shorten your question.")
         vector = model.encode(text, normalize_embeddings=True)
-    return run_db("search", {"model": MODEL, "vector": vector.tolist(),
+    return run_db("search", {"model": EMBEDDING_MODEL, "vector": vector.tolist(),
                              "document_id": query.document_id})
 
 
