@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DocuMind • PDF search</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f6ef;color:#163e36;font:16px/1.6 'Segoe UI',sans-serif}
+header,main{width:min(920px,90%);margin:auto}header{display:flex;align-items:center;justify-content:space-between;padding:24px 0;border-bottom:1px solid #d4dad2}
+strong{font-size:23px;letter-spacing:-1px}i{display:inline-block;background:#164c40;color:#d9ef90;padding:0 10px;border-radius:10px;margin-right:9px}
+small{font-size:13px;color:#46675e}main{padding:6vh 0}h1{font:clamp(38px,6vw,66px)/1.1 Georgia;margin:16px 0;letter-spacing:-2px}
+p{margin:0 0 24px}section,article{background:white;border:1px solid #d4dad2;border-radius:18px;padding:24px;margin:16px 0}
+section{box-shadow:0 8px 30px #163e3609}button,input{font:inherit;border:0;border-radius:10px;padding:12px 18px}button{cursor:pointer;background:#164c40;color:white;font-weight:600}
+button:disabled{opacity:.5;cursor:default}#choose{background:#ddf19c;color:#163e36}form,div{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+form{margin-top:20px}input{flex:1;min-width:180px;background:#f2f4ef;color:inherit}span{overflow-wrap:anywhere}a{color:#166d56;font-weight:600}article p{margin:10px 0 0;color:#344742;overflow-wrap:anywhere}
+select{font:inherit;color:inherit;padding:9px;border:1px solid #ccd9d4;border-radius:9px;background:white}
+label{display:block;margin-top:18px}article small{margin-left:16px}
+[hidden]{display:none!important}article{overflow-wrap:anywhere}</style>
+<header><strong><i>D</i>DocuMind</strong><small>● Local session</small></header>
+<main>
+<small>DOCUMENT SEARCH &nbsp; / &nbsp; 01</small>
+<h1>Find the passage you need.</h1>
+<p>Search a single PDF or find passages across your saved documents.</p>
+<section id="library" hidden>
+<div><b>Saved library</b><button id="refresh">Refresh</button></div>
+<ul id="docs" style="overflow-wrap:anywhere"></ul>
+<form id="ask"><input dir="auto" id="question" aria-label="Library question" placeholder="Ask across all saved PDFs…" required maxlength="500"><button id="find" disabled>Search library</button><button id="answer" disabled>Ask AI →</button></form>
+<small role="status" id="message"></small>
+<div id="matches" style="display:block"></div>
+</section>
+<section>
+<div><button id="choose">＋ Choose PDF</button><input type="file" hidden id="file" accept=".pdf"><span id="name">Text PDFs · 10 MB · 80 pages max</span></div>
+<label>Search by &nbsp;<select id="mode"><option value="/search">Keywords</option><option value="/search/semantic" disabled>Meaning · multilingual</option></select></label>
+<form id="single"><input dir="auto" id="q" aria-label="Question" placeholder="Ask about this PDF…" required maxlength="500"><button disabled id="go">Search →</button></form>
+<div id="persist" hidden style="margin-top:16px"><button id="save" disabled>Save to library</button><small>Stores the filename, text and vectors locally without encryption. Keep your original PDF.</small></div>
+</section>
+<small role="status" id="status">Search stays local. The server keeps the last semantic index in memory until replaced or stopped.</small>
+<div id="results" style="display:block"></div>
+</main>
+<script>
+const el=id=>document.getElementById(id)
+let pages=[], url, selected
+async function refreshLibrary(){
+ el('refresh').disabled=true
+ try{
+  const response=await fetch('/library')
+  if(!response.ok)throw Error('Library unavailable. Check the database setup.')
+  const docs=await response.json()
+  el('docs').replaceChildren()
+  for(const doc of docs){
+   const li=document.createElement('li')
+   li.textContent=doc.name+' · '+doc.passages+' passages'
+   el('docs').append(li)
+  }
+  el('answer').disabled=el('find').disabled=!docs.length
+  el('message').textContent=docs.length?'':'Choose a PDF below and save it to start your library.'
+ }catch(err){el('message').textContent=err.message}
+ finally{el('refresh').disabled=false}
+}
+el('refresh').onclick=refreshLibrary
+el('save').onclick=async()=>{
+ if(!selected)return
+ el('choose').disabled=el('save').disabled=el('go').disabled=true
+ el('status').textContent='Creating embeddings and saving locally…'
+ try{
+  const result=await post('/library?name='+encodeURIComponent(selected.name),selected)
+  el('status').textContent='Saved '+result.passages+' passages. Identical PDFs share one entry.'
+  await refreshLibrary()
+ }catch(err){el('status').textContent=err.message;el('save').disabled=false}
+ finally{el('choose').disabled=el('go').disabled=false}
+}
+el('ask').onsubmit=async e=>{
+ e.preventDefault()
+ const askAI=e.submitter===el('answer')
+ el('answer').disabled=el('find').disabled=el('refresh').disabled=true
+ el('matches').replaceChildren()
+ el('message').textContent=askAI?'Retrieving passages and asking the local model…':'Searching saved documents… The first search loads the model.'
+ try{
+  const result=await post(askAI?'/library/ask':'/library/search',JSON.stringify({question:el('question').value}))
+  const hits=askAI?result.sources:result
+  el('message').textContent=askAI?(result.notice||'AI answer · Check the quoted sources below.'):(hits.length?'Closest passages across the library':'No saved passages.')
+  if(askAI && result.answer){
+   const answer=document.createElement('article')
+   answer.style.background='#e4efd9'
+   answer.dir='auto'
+   answer.textContent=result.answer
+   el('matches').append(answer)
+  }
+  for(const hit of hits){
+   const card=document.createElement('article'), title=document.createElement('b'), p=document.createElement('p')
+   title.textContent=hit.name+' · Page '+hit.page+' · Similarity '+hit.score.toFixed(3)
+   p.dir='auto'
+   p.textContent=hit.content
+   card.append(title,p)
+   el('matches').append(card)
+  }
+ }catch(err){el('message').textContent=err.message}
+ finally{el('answer').disabled=el('find').disabled=el('refresh').disabled=false}
+}
+fetch('/health').then(r=>{
+ if(r.ok){
+  el('library').hidden=el('persist').hidden=false
+  refreshLibrary()
+  el('mode').options[1].disabled=false
+  el('mode').value='/search/semantic'
+ }
+}).catch(()=>{})
+async function post(path,body){
+ const r=await fetch(path,{method:'POST',headers:{'X-DocuMind':'local','Content-Type':body instanceof Blob?'application/pdf':'application/json'},body})
+ const data=await r.json()
+ if(!r.ok) throw Error(data.error||(typeof data.detail==='string'?data.detail:'Check the document and enter a question of up to 500 characters.'))
+ return data
+}
+el('choose').onclick=()=>el('file').click()
+el('file').onchange=async e=>{
+ const f=e.target.files[0]
+ if(!f)return
+ e.target.value=''
+ if(url)URL.revokeObjectURL(url)
+ el('results').replaceChildren()
+ el('name').textContent=f.name
+ el('choose').disabled=el('go').disabled=true
+ el('status').textContent='Reading pages…'
+ pages=[]
+ selected=null
+ el('save').disabled=true
+ try{
+  if(f.size>10485760)throw Error('Please choose a PDF under 10 MB.')
+  pages=await post('/extract',f)
+  selected=f
+  el('save').disabled=false
+  url=URL.createObjectURL(f)
+  el('status').textContent=pages.length+' page(s) loaded. Ready to search.'
+  el('go').disabled=false
+  el('q').focus()
+ }catch(err){el('status').textContent=err.message}
+ finally{el('choose').disabled=false}
+}
+el('single').onsubmit=async e=>{
+ e.preventDefault()
+ if(!pages.length||el('go').disabled)return
+ el('mode').disabled=el('go').disabled=el('choose').disabled=true
+ const saved=el('save').disabled
+ el('save').disabled=true
+ const semantic=el('mode').value==='/search/semantic'
+ el('status').textContent=semantic?'Searching by meaning… The first search loads the local model.':'Searching keywords…'
+ el('results').replaceChildren()
+ try{
+  const hits=await post(el('mode').value,JSON.stringify({pages,question:el('q').value}))
+  el('status').textContent=semantic?'Closest passages · Check the source to confirm the answer.':hits.length?'Keyword matches':'No matches. Try a keyword in the document’s language.'
+  for(const hit of hits){
+   const card=document.createElement('article'), link=document.createElement('a'), p=document.createElement('p')
+   link.href=url+'#page='+hit.page
+   link.target='_blank'
+   link.rel='noopener'
+   link.textContent='Page '+hit.page+' ↗'
+   p.dir='auto'
+   p.textContent=hit.text
+   card.append(link)
+   if(semantic){
+    const score=document.createElement('small')
+    score.textContent='Cosine similarity '+hit.score.toFixed(3)
+    card.append(score)
+   }
+   card.append(p)
+   el('results').append(card)
+  }
+ }catch(err){el('status').textContent=err.message}
+ finally{el('mode').disabled=el('go').disabled=el('choose').disabled=false;el('save').disabled=saved}
+}
+</script>
+</html>
