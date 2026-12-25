@@ -18,7 +18,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from engine import LIMIT, extract, search
 from models import Passage, SearchRequest
 
-app = FastAPI(title="DocuMind", version="0.3.0")
+app = FastAPI(title="DocuMind", version="0.4.0")
 PUBLIC = Path(__file__).with_name("public")
 app.mount("/assets", StaticFiles(directory=PUBLIC), name="assets")
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])

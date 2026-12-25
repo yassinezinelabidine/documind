@@ -44,8 +44,8 @@ function App(){
    if(preview&&preview.id!==id)throw Error('This file differs from the cited PDF. Select the original file.')
    if(!urls.current.has(id))urls.current.set(id,URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})))
    const existing=docs.find(d=>d.id===id)
-   if(!existing)setLocal({file,id})
-   else if(!preview)setScope(id)
+   if(!preview)setLocal({file,id})
+   if(existing&&!preview)setScope(id)
    setMenu(false)
    setPreview(preview?{...preview}:{id,name:file.name,page:1})
   }catch(e){setError((e as Error).message)}finally{setBusy('')}
@@ -108,7 +108,8 @@ function App(){
  {preview.content&&<blockquote dir="auto">{preview.content}</blockquote>}
  {url?<iframe title="PDF preview" src={url+'#page='+preview.page}/>:<section>The original PDF stays on your computer. Select it to preview this page.<button className="primary" disabled={!!busy} onClick={upload}>Open original PDF</button></section>}
  {error&&<p role="alert">{error}</p>}
- {local&&<section>Save the filename, extracted text and embeddings locally. The original PDF stays in this tab.<button className="primary" disabled={!!busy} onClick={save}>{busy||'Save to library'}</button></section>}
+ {local&&<section>{docs.some(d=>d.id===local.id)?'Already saved. Re-index to replace the passages for this PDF.':'Save the filename, extracted text and embeddings locally. The original PDF stays in this tab.'}
+ <button className="primary" disabled={!!busy} onClick={save}>{busy||(docs.some(d=>d.id===local.id)?'Re-index PDF':'Save to library')}</button></section>}
  {url&&<a href={url+'#page='+preview.page} target="_blank" rel="noopener">Open PDF in a new tab ↗</a>}
  </dialog>}
  </div>

@@ -1,19 +1,13 @@
 @echo off
 cd /d "%~dp0"
-where python >nul 2>&1
-if errorlevel 1 (
- echo Python 3.12 is required.
- pause
- exit /b 1
-)
-if not exist ".venv\Scripts\python.exe" python -m venv .venv
+setlocal
 set "VENV=.venv\Scripts\python.exe"
-if not exist "%VENV%" exit /b 1
-"%VENV%" -m pip install -r requirements.txt
-if errorlevel 1 exit /b 1
-if not exist "node_modules\@electric-sql\pglite" call npm.cmd ci
-if errorlevel 1 exit /b 1
-call npm.cmd run build
-if errorlevel 1 exit /b 1
+if not exist "%VENV%" goto setup
+if not exist "node_modules\@electric-sql\pglite-pgvector" goto setup
+if not exist "public\app.js" goto setup
 "%VENV%" app.py
-if errorlevel 1 pause
+if not errorlevel 1 exit /b 0
+:setup
+echo Run Setup.cmd to install or repair DocuMind.
+pause
+exit /b 1
